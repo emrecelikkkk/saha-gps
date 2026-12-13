@@ -1,307 +1,1728 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" class="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Saha GPS & Topografya</title>
-<link rel="icon" href="data:,">
-<style>
-:root{--bg:#070a07;--pn:rgba(8,12,8,.88);--fg:#f4f7f2;--dm:#a7b3a5;--ok:#22c55e;--wr:#facc15;--bd:#ef4444;--ac:#38bdf8}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,sans-serif;overflow:hidden}
-#map{position:absolute;inset:0}
-.maplibregl-map{position:relative;width:100%;height:100%;overflow:hidden}
-.maplibregl-canvas-container,.maplibregl-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
-.maplibregl-canvas{outline:none}
-.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}
-#hud{position:absolute;top:0;left:0;right:0;padding:calc(8px + env(safe-area-inset-top,0px)) 8px 0;pointer-events:none}
-.card{background:var(--pn);border:1px solid #2d3b2d;border-radius:10px;padding:8px 10px;pointer-events:auto;max-height:30vh;overflow:auto;font-size:13px}
-.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #1d261d}
-.row span{color:var(--dm);white-space:nowrap}
-.row b{font-variant-numeric:tabular-nums;text-align:right}
-.cp{cursor:copy}
-.ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;pointer-events:auto;align-items:center}
-button{min-height:44px;min-width:44px;padding:0 10px;border:2px solid #9fb59f;background:rgba(0,0,0,.75);color:var(--fg);border-radius:10px;font:700 13px system-ui}
-button.on{background:var(--ac);color:#001;border-color:var(--ac)}
-button:active{transform:scale(.97)}
-input[type=range]{width:110px}
-input,select{min-height:44px;background:#000;color:var(--fg);border:1px solid #556;border-radius:8px;padding:0 8px;font-size:16px}
-#bar{position:absolute;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;overflow-x:auto;background:rgba(0,0,0,.88)}
-#nv{position:absolute;right:14px;bottom:calc(96px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.85);border:2px solid var(--ac);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--ac);transition:transform .25s}
-#sheet{position:absolute;left:0;right:0;bottom:0;background:rgba(5,8,5,.97);padding:14px;border-top:2px solid var(--ac);z-index:5}
-#sheet .ctl{margin-top:8px}
-.pin{width:34px;height:34px;border-radius:50%;background:#f97316;color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;cursor:pointer}
-.wr{color:var(--wr)}
-.dm{color:var(--dm)}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GEODATA // Saha GPS & Topografya İstasyonu</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- MapLibre GL JS v4.7.1 -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0f14;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background-color: #0b0f14;
+    }
+    .hud-surface {
+      background: rgba(11, 15, 20, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+    .maplibregl-ctrl-attrib {
+      background: rgba(11, 15, 20, 0.72) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+      border-top-left-radius: 6px;
+    }
+    .maplibregl-ctrl-attrib a {
+      color: #cbd5e1 !important;
+    }
+    .maplibregl-ctrl-scale {
+      background: rgba(11, 15, 20, 0.82) !important;
+      color: #f1f5f9 !important;
+      border-color: #94a3b8 !important;
+      font-family: 'JetBrains Mono', monospace !important;
+      font-size: 10px !important;
+    }
+    /* Donanım GPS İşaretçisi */
+    .gps-marker-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.7);
+      animation: gps-pulse 2.2s infinite;
+      position: relative;
+    }
+    .gps-heading-arrow {
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 11px solid #38bdf8;
+    }
+    @keyframes gps-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); }
+      70% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    /* Manuel Sanal Konum İşaretçisi */
+    .manual-pin {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.25);
+      border: 2px solid #f59e0b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .manual-pin::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    /* Gün Işığı Yüksek Kontrast Modu */
+    body.sunlight-mode .hud-surface {
+      background: rgba(255, 255, 255, 0.96);
+      color: #090d16;
+      border: 1.5px solid #0f172a;
+    }
+    body.sunlight-mode .text-slate-400 { color: #475569 !important; }
+    body.sunlight-mode .text-slate-300 { color: #334155 !important; }
+    body.sunlight-mode .text-white { color: #090d16 !important; }
+    body.sunlight-mode .bg-slate-900\/90,
+    body.sunlight-mode .bg-slate-900,
+    body.sunlight-mode .bg-slate-800 {
+      background-color: #f1f5f9 !important;
+      color: #090d16 !important;
+      border-color: #cbd5e1 !important;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 99px; }
+  </style>
 </head>
-<body>
-<div id="map"></div>
+<body class="font-sans antialiased">
 
-<div id="hud">
- <div class="card">
-  <div class="row"><span>Koordinat (DD)</span><b class="cp" id="dd">—</b></div>
-  <div class="row"><span>DMS</span><b class="cp" id="dms">—</b></div>
-  <div class="row"><span>UTM</span><b class="cp" id="utm">—</b></div>
-  <div class="row"><span>Yatay doğruluk</span><b id="acc">—</b></div>
-  <div class="row"><span>Dikey doğruluk</span><b id="vacc">—</b></div>
-  <div class="row"><span>GPS rakım (elipsoid)</span><b id="gal">—</b></div>
-  <div class="row"><span>Yer rakımı (DEM)</span><b id="dal">—</b></div>
-  <div class="row"><span>Basınç / Sıcaklık</span><b id="wx">—</b></div>
-  <div class="row"><span>Hız · Yön</span><b id="spd">—</b></div>
-  <div class="row"><span>Ölçüm</span><b id="meas">—</b></div>
-  <div class="row"><span>İz</span><b id="trkst">—</b></div>
-  <div class="row"><span>Hedef</span><b id="nav">—</b></div>
-  <div class="st" id="st"></div>
- </div>
- <div class="ctl">
-  <button id="pn">Panel</button>
-  <button id="bl">Katman: Karanlık</button>
-  <button id="hl">Gölge</button>
-  <label class="dm">Abartı <input id="exg" type="range" min="0" max="5" step="0.1" value="1.5"> <b id="exv">1.5</b></label>
-  <button id="rn">Kuzey / düz</button>
-  <button id="cp">Konumuma git</button>
-  <button id="cmp">Pusula izni</button>
- </div>
-</div>
+  <!-- TAM EKRAN MAPLIBRE GL HARİTA KONTEYNERİ -->
+  <div id="map"></div>
 
-<div id="nv" hidden><span id="arw">➤</span></div>
-
-<div id="bar">
- <button id="rec">● İz kaydı</button>
- <button id="nok">+ Nokta</button>
- <button id="ms">Ölç</button>
- <button id="olc">Ölçümü sil</button>
- <button id="hdf">Hedefi bırak</button>
- <button id="silt">Hedef noktayı sil</button>
- <button id="tmz">İzi temizle</button>
- <button id="exp">Dışa aktar</button>
-</div>
-
-<div id="sheet" hidden>
- <div id="shT" class="dm"></div>
- <div id="wf">
-  <div class="ctl">
-   <input id="wn" placeholder="Ad (ör. Röper-3)" style="flex:1 1 160px">
-   <select id="wc"><option>İstasyon</option><option>Röper</option><option>Numune</option><option>Engel</option><option>Diğer</option></select>
+  <!-- WEBGL / HARİTA HATA YAKALAMA BANNERI -->
+  <div id="map-error-banner" class="hidden fixed inset-0 z-40 bg-[#0b0f14] flex flex-col items-center justify-center p-6 text-center">
+    <div class="max-w-md hud-surface rounded-2xl p-6 flex flex-col gap-3 border border-rose-500/40">
+      <div class="text-rose-400 font-mono text-sm font-bold uppercase">WebGL / Harita Motoru Uyarısı</div>
+      <p id="map-error-text" class="text-xs text-slate-300 leading-relaxed">
+        Tarayıcınızda WebGL donanım hızlandırması kapalı veya harita katman sunucularına erişilemiyor.
+      </p>
+      <button onclick="location.reload()" class="mt-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+        Yeniden Dene
+      </button>
+    </div>
   </div>
-  <div class="ctl"><button id="sv" class="on">Kaydet</button><button id="sc">İptal</button></div>
- </div>
- <div id="xf" hidden>
-  <div class="ctl"><button data-f="gpx">GPX</button><button data-f="geojson">GeoJSON</button><button data-f="kml">KML (Google Earth)</button><button id="sc2">Kapat</button></div>
- </div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script>
-const $=i=>document.getElementById(i);
-const R=Math.PI/180;
-const S={pos:null,first:0,hd:null,dem:null,pr:null,tp:null,lastNet:0,wps:[],trk:[],rec:0,ms:0,mp:[],tgt:null,pend:null,marks:[],bases:['dark','sat','topo'],bi:0};
-try{S.wps=JSON.parse(localStorage.getItem('wps')||'[]');S.trk=JSON.parse(localStorage.getItem('trk')||'[]')}catch(e){}
-const save=()=>{try{localStorage.setItem('wps',JSON.stringify(S.wps));localStorage.setItem('trk',JSON.stringify(S.trk))}catch(e){}};
-const hav=(a,b)=>{const dl=(b.lat-a.lat)*R,dn=(b.lon-a.lon)*R,x=Math.sin(dl/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
-const brg=(a,b)=>{const y=Math.sin((b.lon-a.lon)*R)*Math.cos(b.lat*R),x=Math.cos(a.lat*R)*Math.sin(b.lat*R)-Math.sin(a.lat*R)*Math.cos(b.lat*R)*Math.cos((b.lon-a.lon)*R);return (Math.atan2(y,x)/R+360)%360};
-const dm=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return `${d}° ${String(m).padStart(2,'0')}' ${s.toFixed(2).padStart(5,'0')}" ${v>=0?p:n}`};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const E=()=>({type:'FeatureCollection',features:[]});
+  <!-- ÜST İNCE TELEMETRİ HUD ŞERİDİ -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-2 pointer-events-none">
+    <div class="hud-surface rounded-2xl p-2 sm:p-2.5 pointer-events-auto flex flex-col gap-2">
+      
+      <!-- Üst Satır: Konum Kaynağı Durumu + Arama / Koordinata Git + Kontrast -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <!-- GPS / Manuel Nokta Durum Rozeti -->
+          <div id="source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/35">
+            <span id="source-dot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span id="source-label">GNSS Bekleniyor...</span>
+          </div>
 
-function toUTM(lat,lon){
- const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2);
- const z=Math.floor((lon+180)/6)+1,l0=((z-1)*6-180+3)*R;
- const p=lat*R,l=lon*R,N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,C=ep2*Math.cos(p)**2,A=Math.cos(p)*(l-l0);
- const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*p-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*p)-(35*e2**3/3072)*Math.sin(6*p));
- let Ee=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+500000;
- let Nn=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));
- if(lat<0)Nn+=10000000;
- return {z,E:Ee,N:Nn};
-}
+          <!-- Yatay / Dikey Doğruluk -->
+          <span id="accuracy-badge" class="hidden sm:inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-mono text-slate-300 bg-slate-900/90 border border-slate-700/80">
+            Doğruluk: --
+          </span>
+        </div>
 
-/* ---------- HARİTA ---------- */
-const map=new maplibregl.Map({container:'map',maxPitch:85,maxZoom:18,center:[35,39],zoom:6,attributionControl:false,
- style:{version:8,
-  sources:{
-   sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},
-   topo:{type:'raster',tiles:['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:17},
-   dark:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19},
-   dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15}
-  },
-  layers:[
-   {id:'dark',type:'raster',source:'dark',paint:{'raster-saturation':-0.7,'raster-brightness-max':0.45,'raster-contrast':0.25}},
-   {id:'sat',type:'raster',source:'sat',layout:{visibility:'none'}},
-   {id:'topo',type:'raster',source:'topo',layout:{visibility:'none'}},
-   {id:'hill',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.5}}
-  ]}});
+        <!-- Koordinat veya İl/İlçe Arama Kutusu -->
+        <form onsubmit="handleSearchSubmit(event)" class="flex items-center gap-1.5 flex-1 max-w-md">
+          <input
+            id="search-input"
+            type="text"
+            placeholder="İl/İlçe ara veya Enlem, Boylam (39.925, 32.866)"
+            class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/90 text-xs font-mono text-white placeholder-slate-400 focus:outline-none focus:border-amber-500"
+          />
+          <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-400 shrink-0 transition">
+            Git
+          </button>
+        </form>
 
-map.on('load',()=>{
- map.setTerrain({source:'dem',exaggeration:1.5});
- map.addSource('ms',{type:'geojson',data:E()});
- map.addLayer({id:'msf',type:'fill',source:'ms',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#facc15','fill-opacity':0.25}});
- map.addLayer({id:'msl',type:'line',source:'ms',paint:{'line-color':'#facc15','line-width':2}});
- map.addSource('trk',{type:'geojson',data:E()});
- map.addLayer({id:'trkl',type:'line',source:'trk',paint:{'line-color':'#f97316','line-width':4}});
- drawWps();updTrk();
-});
+        <!-- Gün Işığı Kontrast & İmleç Canlı Kotu -->
+        <div class="flex items-center gap-1.5">
+          <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 font-mono text-[11px] text-slate-300">
+            <span class="text-slate-400">İmleç:</span>
+            <span id="cursor-coords">39.0000°K, 35.0000°D</span>
+            <span class="text-slate-600">|</span>
+            <span id="cursor-elev" class="text-emerald-400 font-semibold">-- m</span>
+          </div>
+          <button onclick="toggleSunlightMode()" title="Güneş Altı Yüksek Kontrast" class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+          </button>
+        </div>
+      </div>
 
-map.on('click',e=>{
- const ll={lat:e.lngLat.lat,lon:e.lngLat.lng};
- if(S.ms){S.mp.push(ll);drawMs();updMs();return}
- S.pend=ll;openSheet('Nokta: '+ll.lat.toFixed(5)+', '+ll.lon.toFixed(5),'wp');
-});
+      <!-- Alt Satır: 4 Sütunlu Mühendislik Telemetri Şeridi -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        
+        <!-- 1. Koordinat (DD / DMS / UTM - Tıkla Kopyala) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+            <button onclick="cycleCoordFormat()" class="hover:text-white flex items-center gap-1">
+              <span id="coord-mode-title">KOORDİNAT (DD)</span>
+              <span class="text-sky-400">⇄</span>
+            </button>
+            <button onclick="copyActiveCoordinate()" class="text-amber-400 hover:underline font-bold">
+              Kopyala
+            </button>
+          </div>
+          <div id="hud-coord-primary" onclick="copyActiveCoordinate()" class="cursor-pointer font-mono text-xs sm:text-[13px] font-bold text-white truncate mt-0.5" title="Panoya kopyalamak için tıklayın">
+            39.000000° K, 35.000000° D
+          </div>
+          <div id="hud-coord-utm" onclick="copyActiveCoordinate()" class="cursor-pointer font-mono text-[10px] text-sky-300 truncate">
+            36S 673223 E 4318873 N
+          </div>
+        </div>
 
-$('pn').onclick=function(){const c=document.querySelector('.card');c.hidden=!c.hidden;this.classList.toggle('on',c.hidden)};
-$('bl').onclick=()=>{S.bi=(S.bi+1)%3;const id=S.bases[S.bi];S.bases.forEach(b=>map.setLayoutProperty(b,'visibility',b===id?'visible':'none'));
- $('bl').textContent='Katman: '+({dark:'Karanlık',sat:'Uydu',topo:'Topo'})[id]};
-$('hl').onclick=function(){const v=map.getLayoutProperty('hill','visibility')==='visible';map.setLayoutProperty('hill','visibility',v?'none':'visible');this.classList.toggle('on',!v)};
-$('exg').oninput=e=>{const v=+e.target.value;$('exv').textContent=v.toFixed(1);map.setTerrain({source:'dem',exaggeration:v})};
-$('rn').onclick=()=>map.easeTo({bearing:0,pitch:0});
-$('cp').onclick=()=>{if(S.pos)map.easeTo({center:[S.pos.lon,S.pos.lat],zoom:Math.max(map.getZoom(),15)})};
-$('cmp').onclick=async()=>{try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}};
-window.addEventListener('deviceorientation',e=>{const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.absolute&&e.alpha!=null?(360-e.alpha)%360:null);if(h!=null){S.hd=h;updNav()}});
+        <!-- 2. Çift Kaynaklı Rakım (Gerçek DEM + Cihaz GPS) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span>RAKIM (ORTOMETRİK DEM)</span>
+            <span class="text-emerald-400 font-mono">OPEN-METEO</span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="hud-dem-alt" class="font-mono text-sm sm:text-base font-bold text-emerald-400">-- m</span>
+            <span id="hud-gps-alt" class="font-mono text-[11px] text-slate-400">/ GPS: --</span>
+          </div>
+          <div id="hud-location-name" class="text-[10px] text-slate-400 truncate">
+            Haritada bir noktaya dokunun veya GPS izni verin
+          </div>
+        </div>
 
-/* ---------- GPS ---------- */
-function fmt(q){
- $('dd').textContent=`${q.lat.toFixed(6)}, ${q.lon.toFixed(6)}`;
- $('dms').textContent=dm(q.lat,'N','S')+'  '+dm(q.lon,'E','W');
- const u=toUTM(q.lat,q.lon);
- $('utm').textContent=`${u.z}${q.lat>=0?'N':'S'}  E${Math.round(u.E)}  N${Math.round(u.N)}`;
-}
-const tone=v=>v<5?'var(--ok)':v<=15?'var(--wr)':'var(--bd)';
-function onPos(p){
- const c=p.coords;
- const q=S.pos={lat:c.latitude,lon:c.longitude,alt:c.altitude,hd:c.heading};
- $('acc').textContent='±'+c.accuracy.toFixed(1)+' m';$('acc').style.color=tone(c.accuracy);
- if(c.altitudeAccuracy!=null){$('vacc').textContent='±'+c.altitudeAccuracy.toFixed(1)+' m';$('vacc').style.color=tone(c.altitudeAccuracy)}
- else $('vacc').textContent='—';
- $('gal').textContent=c.altitude!=null?c.altitude.toFixed(1)+' m':'—';
- const h=S.hd!=null?S.hd:c.heading;
- $('spd').textContent=(c.speed!=null?(c.speed*3.6).toFixed(1)+' km/s':'— km/s')+' · '+(h!=null?Math.round(h)+'°':'—');
- fmt(q);
- if(!S.first){S.first=1;map.jumpTo({center:[q.lon,q.lat],zoom:15})}
- if(S.rec)addTrk(q);
- updNav();net();
-}
-function onErr(e){
- $('st').textContent=e.code===1
-  ?'Konum izni yok. Dosya content:// veya file:// ile açıldığında Android konum vermez; sayfayı https üzerinden açın.'
-  :'GPS: '+e.message;
-}
-if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:5000});
-else $('st').textContent='Tarayıcı konum desteklemiyor';
+        <!-- 3. Atmosferik Yüzey Basıncı (hPa) & Sıcaklık -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span>YÜZEY BASINCI (QFE)</span>
+            <span id="hud-temp" class="text-amber-400 font-mono">-- °C</span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="hud-pressure" class="font-mono text-sm sm:text-base font-bold text-amber-400">-- hPa</span>
+            <span id="hud-qnh" class="font-mono text-[11px] text-slate-400">QNH: --</span>
+          </div>
+          <div class="text-[10px] text-slate-400 truncate">
+            Rüzgar: <span id="hud-wind" class="font-mono text-slate-300">-- km/s</span>
+          </div>
+        </div>
 
-async function net(){
- const q=S.pos;if(!q||Date.now()-S.lastNet<20000)return;S.lastNet=Date.now();
- try{
-  const [e,w]=await Promise.all([
-   fetch(`https://api.open-meteo.com/v1/elevation?latitude=${q.lat}&longitude=${q.lon}`).then(r=>r.json()),
-   fetch(`https://api.open-meteo.com/v1/forecast?latitude=${q.lat}&longitude=${q.lon}&current=temperature_2m,surface_pressure,pressure_msl`).then(r=>r.json())
-  ]);
-  S.dem=e.elevation[0];$('dal').textContent=S.dem.toFixed(1)+' m';
-  S.pr=w.current.surface_pressure;S.tp=w.current.temperature_2m;
-  $('wx').textContent=`${S.pr.toFixed(1)} hPa · ${S.tp.toFixed(1)}°C`;
-  $('wx').title='Deniz seviyesi: '+w.current.pressure_msl+' hPa';
-  $('st').textContent='';
- }catch(err){$('st').textContent='Yükseklik/hava API erişilemedi (çevrimdışı?)'}
-}
+        <!-- 4. Pusula Kerterizi, Yer Hızı & Doğruluk -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span>PUSULA & HIZ</span>
+            <button onclick="requestCompassPermission()" class="text-sky-400 hover:underline text-[10px]">
+              Sensör
+            </button>
+          </div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="hud-heading" class="font-mono text-sm sm:text-base font-bold text-sky-400">000° K</span>
+            <span id="hud-speed" class="font-mono text-[11px] text-slate-300">0.0 km/s</span>
+          </div>
+          <div id="hud-acc-detail" class="font-mono text-[10px] text-slate-400 truncate">
+            Yatay: -- | Dikey: --
+          </div>
+        </div>
 
-function updNav(){
- const q=S.pos,t=S.tgt!=null?S.wps[S.tgt]:null;
- $('nv').hidden=!t;
- if(!t){$('nav').textContent='—';return}
- if(!q){$('nav').textContent=t.name+' · GPS yok';return}
- const b=brg(q,t),d=hav(q,t),h=S.hd!=null?S.hd:(q.hd||0);
- $('nav').textContent=`${t.name} · ${d<1000?d.toFixed(0)+' m':(d/1000).toFixed(2)+' km'} · ${b.toFixed(0)}°`;
- $('arw').style.transform=`rotate(${b-h}deg)`;
-}
+      </div>
+    </div>
+  </header>
 
-/* ---------- NOKTALAR ---------- */
-function drawWps(){
- S.marks.forEach(m=>m.remove());
- S.marks=S.wps.map((w,i)=>{
-  const el=document.createElement('div');el.className='pin';el.textContent=w.cat[0]||'•';
-  el.onclick=ev=>{ev.stopPropagation();S.tgt=i;updNav()};
-  return new maplibregl.Marker({element:el}).setLngLat([w.lon,w.lat]).setPopup(new maplibregl.Popup({offset:20}).setHTML(`<b>${esc(w.name)}</b><br>${esc(w.cat)}<br>${w.lat.toFixed(6)}, ${w.lon.toFixed(6)}${w.alt!=null?'<br>'+w.alt.toFixed(1)+' m':''}`)).addTo(map);
- });
-}
-$('sv').onclick=()=>{
- const ll=S.pend||(S.pos&&{lat:S.pos.lat,lon:S.pos.lon});
- if(!ll){$('st').textContent='Konum yok, nokta kaydedilemedi';return}
- const alt=!S.pend&&S.pos?S.pos.alt:null;
- S.wps.push({name:$('wn').value.trim()||'WP'+(S.wps.length+1),cat:$('wc').value,lat:ll.lat,lon:ll.lon,alt,pr:S.pr,tp:S.tp,t:Date.now()});
- save();drawWps();closeSheet();
-};
-$('silt').onclick=()=>{if(S.tgt==null)return;S.wps.splice(S.tgt,1);S.tgt=null;save();drawWps();updNav()};
-$('hdf').onclick=()=>{S.tgt=null;updNav()};
-$('nok').onclick=()=>{S.pend=null;openSheet('Mevcut konumda nokta','wp')};
+  <!-- SAĞ YAN HARİTA & 3D KONTROL ARAÇ ÇUBUĞU -->
+  <aside class="fixed right-2.5 top-44 sm:top-32 z-20 flex flex-col gap-2 pointer-events-auto">
+    <!-- Konumuma Odaklan -->
+    <button onclick="focusOnUserOrRequestGPS()" title="Gerçek GPS Konumuma Git" class="w-11 h-11 hud-surface rounded-xl flex items-center justify-center text-sky-400 hover:text-white hover:border-sky-400 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8" stroke-opacity="0.4"/>
+      </svg>
+    </button>
 
-/* ---------- İZ ---------- */
-function addTrk(q){
- const L=S.trk.at(-1);if(L&&hav(L,q)<3)return;
- S.trk.push({lat:q.lat,lon:q.lon,alt:q.alt});save();updTrk();
-}
-function updTrk(){
- const T=S.trk;let d=0,g=0,mn=Infinity,mx=-Infinity;
- for(let i=1;i<T.length;i++){d+=hav(T[i-1],T[i]);if(T[i].alt!=null&&T[i-1].alt!=null){const df=T[i].alt-T[i-1].alt;if(df>0)g+=df}}
- T.forEach(p=>{if(p.alt!=null){mn=Math.min(mn,p.alt);mx=Math.max(mx,p.alt)}});
- $('trkst').textContent=T.length?`${(d/1000).toFixed(2)} km · ↑${g.toFixed(0)} m · ${mn<Infinity?mn.toFixed(0)+'…'+mx.toFixed(0)+' m':'rakım yok'}`:'—';
- let src=null;try{src=map.getSource('trk')}catch(e){}
- if(src)src.setData({type:'FeatureCollection',features:T.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:T.map(p=>[p.lon,p.lat])}}]:[]});
-}
-$('rec').onclick=function(){S.rec=S.rec?0:1;this.classList.toggle('on',!!S.rec);this.textContent=S.rec?'■ Durdur':'● İz kaydı'};
-$('tmz').onclick=()=>{S.trk=[];save();updTrk()};
+    <!-- 2D / 3D Eğik Bakış Geçişi -->
+    <button id="btn-3d-toggle" onclick="toggle3DPitch()" title="2D / 3D Eğik Bakış" class="w-11 h-11 hud-surface rounded-xl flex flex-col items-center justify-center text-amber-400 hover:border-amber-400 transition">
+      <span class="font-mono text-xs font-bold leading-none">2D</span>
+      <span class="text-[9px] text-slate-400 mt-0.5">Eğim</span>
+    </button>
 
-/* ---------- ÖLÇÜM ---------- */
-function drawMs(){
- const P=S.mp.map(p=>[p.lon,p.lat]);let geom=null;
- if(P.length>2)geom={type:'Polygon',coordinates:[[...P,P[0]]]};
- else if(P.length>1)geom={type:'LineString',coordinates:P};
- map.getSource('ms').setData({type:'FeatureCollection',features:geom?[{type:'Feature',properties:{},geometry:geom}]:[]});
-}
-function updMs(){
- const P=S.mp;let d=0,A=0;
- for(let i=1;i<P.length;i++)d+=hav(P[i-1],P[i]);
- if(P.length>2){
-  d+=hav(P.at(-1),P[0]);
-  const la=P.reduce((s,p)=>s+p.lat,0)/P.length*R;
-  const X=P.map(p=>p.lon*R*6371000*Math.cos(la)),Y=P.map(p=>p.lat*R*6371000);
-  for(let i=0;i<P.length;i++){const j=(i+1)%P.length;A+=X[i]*Y[j]-X[j]*Y[i]}
-  A=Math.abs(A)/2;
- }
- $('meas').textContent=P.length?`${d.toFixed(1)} m`+(P.length>2?` · ${A.toFixed(0)} m² (${(A/1e4).toFixed(3)} ha)`:''):'—';
-}
-$('ms').onclick=function(){S.ms=S.ms?0:1;this.classList.toggle('on',!!S.ms);this.textContent=S.ms?'Ölçüm: açık':'Ölç'};
-$('olc').onclick=()=>{S.mp=[];drawMs();updMs()};
+    <!-- Kuzeye Hizala -->
+    <button onclick="resetNorth()" title="Haritayı Kuzeye Hizala" class="w-11 h-11 hud-surface rounded-xl flex flex-col items-center justify-center text-slate-200 hover:border-slate-400 transition">
+      <span id="compass-mini-deg" class="font-mono text-[11px] font-bold text-rose-400">N</span>
+      <span class="text-[9px] text-slate-400">0°</span>
+    </button>
 
-/* ---------- SHEET & DIŞA AKTARIM ---------- */
-function openSheet(t,m){$('shT').textContent=t;$('wf').hidden=m!=='wp';$('xf').hidden=m!=='exp';$('sheet').hidden=false}
-function closeSheet(){$('sheet').hidden=true;S.pend=null;$('wn').value=''}
-$('sc').onclick=closeSheet;$('sc2').onclick=closeSheet;
-$('exp').onclick=()=>openSheet('Dışa aktar','exp');
-document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>exportAs(b.dataset.f));
+    <!-- Katmanlar & 3D Arazi Ayarları -->
+    <button onclick="toggleDrawer('layer-drawer')" title="Harita Katmanları ve 3D Kabartma" class="w-11 h-11 hud-surface rounded-xl flex items-center justify-center text-emerald-400 hover:border-emerald-400 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+      </svg>
+    </button>
 
-function download(t,n,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-function exportAs(f){
- const W=S.wps,T=S.trk;let t,m;
- if(f==='gpx'){
-  t=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SahaGPS" xmlns="http://www.topografix.com/GPX/1/1">`+
-   W.map(w=>`<wpt lat="${w.lat}" lon="${w.lon}"><name>${esc(w.name)}</name><desc>${esc(w.cat)}</desc>${w.alt!=null?`<ele>${w.alt}</ele>`:''}</wpt>`).join('')+
-   (T.length?`<trk><name>Iz</name><trkseg>${T.map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}">${p.alt!=null?`<ele>${p.alt}</ele>`:''}</trkpt>`).join('')}</trkseg></trk>`:'')+`</gpx>`;
-  m='application/gpx+xml';
- }else if(f==='geojson'){
-  t=JSON.stringify({type:'FeatureCollection',features:[
-   ...W.map(w=>({type:'Feature',properties:{name:w.name,cat:w.cat,alt:w.alt},geometry:{type:'Point',coordinates:[w.lon,w.lat]}})),
-   ...(T.length>1?[{type:'Feature',properties:{name:'Iz'},geometry:{type:'LineString',coordinates:T.map(p=>[p.lon,p.lat])}}]:[])]},null,1);
-  m='application/geo+json';
- }else{
-  t=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>`+
-   W.map(w=>`<Placemark><name>${esc(w.name)}</name><description>${esc(w.cat)}</description><Point><coordinates>${w.lon},${w.lat},${w.alt||0}</coordinates></Point></Placemark>`).join('')+
-   (T.length>1?`<Placemark><name>Iz</name><LineString><coordinates>${T.map(p=>`${p.lon},${p.lat},${p.alt||0}`).join(' ')}</coordinates></LineString></Placemark>`:'')+`</Document></kml>`;
-  m='application/vnd.google-earth.kml+xml';
- }
- download(t,'saha.'+f,m);
-}
+    <!-- Yakınlaştır / Uzaklaştır -->
+    <div class="hud-surface rounded-xl flex flex-col overflow-hidden">
+      <button onclick="map && map.zoomIn()" class="w-11 h-10 flex items-center justify-center text-lg font-bold text-slate-200 hover:bg-slate-800 border-b border-slate-800">+</button>
+      <button onclick="map && map.zoomOut()" class="w-11 h-10 flex items-center justify-center text-lg font-bold text-slate-200 hover:bg-slate-800">−</button>
+    </div>
+  </aside>
 
-updTrk();updNav();
-</script>
+  <!-- KATMAN VE 3D ARAZİ KONTROL ÇEKMECESİ -->
+  <section id="layer-drawer" class="hidden fixed right-16 top-44 sm:top-32 z-20 w-72 hud-surface rounded-2xl p-3.5 flex flex-col gap-3">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-white">Harita Katmanları & 3D</span>
+      <button onclick="toggleDrawer('layer-drawer')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label class="text-[10px] font-semibold text-slate-400 uppercase">ALTLIK HARİTA KATMANI</label>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="base-btn-satellite" onclick="setBaseLayer('satellite')" class="py-2 px-1.5 rounded-xl text-[11px] font-semibold border border-amber-500 bg-amber-500/20 text-amber-300">
+          Uydu
+        </button>
+        <button id="base-btn-topo" onclick="setBaseLayer('topo')" class="py-2 px-1.5 rounded-xl text-[11px] font-semibold border border-slate-700 bg-slate-900 text-slate-300">
+          Topografik
+        </button>
+        <button id="base-btn-dark" onclick="setBaseLayer('dark')" class="py-2 px-1.5 rounded-xl text-[11px] font-semibold border border-slate-700 bg-slate-900 text-slate-300">
+          Koyu Arazi
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <div class="flex justify-between text-[11px]">
+        <span class="font-semibold text-slate-400">3D YÜKSELTİ ABARTISI</span>
+        <span id="exag-label" class="font-mono font-bold text-amber-400">1.3x</span>
+      </div>
+      <input id="exag-slider" type="range" min="1.0" max="2.5" step="0.1" value="1.3" oninput="setTerrainExaggeration(this.value)" class="w-full accent-amber-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <div class="flex justify-between text-[11px]">
+        <span class="font-semibold text-slate-400">KAMERA EĞİM AÇISI (PITCH)</span>
+        <span id="pitch-label" class="font-mono font-bold text-sky-400">0°</span>
+      </div>
+      <input id="pitch-slider" type="range" min="0" max="75" step="1" value="0" oninput="setCameraPitch(this.value)" class="w-full accent-sky-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+    </div>
+  </section>
+
+  <!-- MESAFE, ALAN VE GERÇEK DEM YÜKSEKLİK KESİTİ PANELİ -->
+  <section id="measure-drawer" class="hidden fixed bottom-20 left-2.5 right-2.5 sm:left-auto sm:right-2.5 sm:w-[460px] z-20 hud-surface rounded-2xl p-3.5 flex flex-col gap-2.5">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-white">Mesafe, Alan & Gerçek DEM Kesiti</h3>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="clearMeasureTool()" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-semibold">
+          Temizle
+        </button>
+        <button onclick="setMeasureActive(false)" class="text-slate-400 hover:text-white px-1">✕</button>
+      </div>
+    </div>
+
+    <p class="text-[11px] text-slate-400">
+      Harita üzerinde 2 veya daha fazla noktaya tıklayın. Mesafe, poligon alanı ve uydu DEM yükseklik kesiti otomatik hesaplanır.
+    </p>
+
+    <div class="grid grid-cols-3 gap-2 bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+      <div>
+        <div class="text-[10px] text-slate-400">MESAFE</div>
+        <div id="m-total-dist" class="font-mono text-xs sm:text-sm font-bold text-amber-400">0 m</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-400">KAPALI ALAN</div>
+        <div id="m-total-area" class="font-mono text-xs sm:text-sm font-bold text-sky-400">-</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-400">KOT FARKI (ΔH)</div>
+        <div id="m-elev-diff" class="font-mono text-xs sm:text-sm font-bold text-emerald-400">0.0 m</div>
+      </div>
+    </div>
+
+    <!-- Yükseklik Kesiti Grafiği (Canvas) -->
+    <div class="relative w-full h-32 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+      <div id="profile-loading" class="hidden absolute inset-0 bg-slate-950/80 flex items-center justify-center text-[11px] font-mono text-amber-400">
+        DEM Yükseklik Verisi Çekiliyor...
+      </div>
+      <canvas id="profile-canvas" class="w-full h-full"></canvas>
+    </div>
+  </section>
+
+  <!-- SAHA KAYITLARI VE GIS İÇE/DIŞA AKTARIM ÇEKMECESİ -->
+  <section id="records-drawer" class="hidden fixed bottom-20 left-2.5 right-2.5 sm:left-auto sm:right-2.5 sm:w-[440px] max-h-[65vh] z-20 hud-surface rounded-2xl p-3.5 flex flex-col gap-3">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-white">Saha Noktaları & GIS Aktarım</span>
+        <span id="wp-count-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40">0</span>
+      </div>
+      <button onclick="toggleDrawer('records-drawer')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+
+    <!-- Dışa Aktar (KML / GPX / GeoJSON) & İçe Aktar -->
+    <div class="grid grid-cols-4 gap-1.5">
+      <button onclick="exportGIS('kml')" class="py-2 px-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">
+        .KML İndir
+      </button>
+      <button onclick="exportGIS('gpx')" class="py-2 px-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">
+        .GPX İndir
+      </button>
+      <button onclick="exportGIS('geojson')" class="py-2 px-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] font-semibold">
+        .GeoJSON
+      </button>
+      <label class="cursor-pointer py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-semibold text-center">
+        Dosya Yükle
+        <input id="gis-import-input" type="file" accept=".kml,.gpx,.geojson,.json" onchange="handleGISImport(event)" class="hidden" />
+      </label>
+    </div>
+
+    <!-- Kayıtlı Nokta Listesi -->
+    <div id="wp-list-container" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+  </section>
+
+  <!-- WAYPOINT KAYDETME MODALI -->
+  <div id="wp-modal" class="hidden fixed inset-0 z-30 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hud-surface w-full max-w-md rounded-2xl p-4 flex flex-col gap-3 border border-slate-700">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-bold text-white">Saha Noktası (Waypoint) Kaydet</h3>
+        <button onclick="closeWaypointModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 font-mono text-[11px] text-slate-300 grid grid-cols-2 gap-1.5">
+        <div>Koordinat: <span id="modal-wp-ll" class="text-white font-semibold">-</span></div>
+        <div>DEM Rakım: <span id="modal-wp-alt" class="text-emerald-400 font-semibold">-</span></div>
+        <div>UTM: <span id="modal-wp-utm" class="text-sky-300">-</span></div>
+        <div>Basınç: <span id="modal-wp-press" class="text-amber-400">-</span></div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div>
+          <label class="text-[10px] font-semibold text-slate-400 uppercase">NOKTA ADI / KODU</label>
+          <input id="wp-name" type="text" placeholder="Örn: IST-01 Kesit Başlangıcı" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="text-[10px] font-semibold text-slate-400 uppercase">KATEGORİ</label>
+          <select id="wp-category" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
+            <option value="İstasyon">İstasyon</option>
+            <option value="Röper">Röper</option>
+            <option value="Numune">Numune</option>
+            <option value="Gözlem">Gözlem</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-semibold text-slate-400 uppercase">SAHA NOTU</label>
+          <textarea id="wp-note" rows="2" placeholder="Arazi gözlemi, zemin yapısı, kot bilgisi..." class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeWaypointModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">
+          Vazgeç
+        </button>
+        <button onclick="confirmSaveWaypoint()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">
+          Kaydet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALT ERGONOMİK ÖLÇÜM VE KAYIT ARAÇ ÇUBUĞU -->
+  <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-20 flex items-center justify-center pointer-events-none">
+    <div class="hud-surface rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1.5 sm:gap-2 max-w-full overflow-x-auto">
+      
+      <button onclick="openWaypointModal()" class="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0 transition">
+        + Nokta Kaydet
+      </button>
+
+      <button id="btn-measure" onclick="setMeasureActive()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold shrink-0 transition">
+        Mesafe & Kesit
+      </button>
+
+      <button onclick="toggleDrawer('records-drawer')" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold shrink-0 transition">
+        Kayıtlar & GIS (<span id="footer-wp-count">0</span>)
+      </button>
+
+    </div>
+  </footer>
+
+  <!-- TOAST BİLDİRİM ALANI -->
+  <div id="toast-box" class="fixed top-36 sm:top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-1.5 items-center"></div>
+
+  <script>
+    /**
+     * GEODATA // Saha GPS & Topografya İstasyonu
+     * - Varsayılan Merkez: Türkiye Coğrafi Merkezi (39.0° K, 35.0° D, Zoom: 6)
+     * - Gerçek Donanım GPS + Haritada Tıklamalı Sanal/Hedef Konum Seçimi
+     * - Gerçek Uydu DEM Rakımı & Atmosferik Basınç (Open-Meteo API)
+     */
+
+    const app = {
+      // Türkiye Coğrafi Merkezi
+      defaultCenter: { lat: 39.0, lon: 35.0, zoom: 6 },
+      activePoint: {
+        lat: 39.0,
+        lon: 35.0,
+        source: 'manual', // 'gps' veya 'manual'
+        gpsAlt: null,
+        demAlt: null,
+        accuracy: null,
+        altAccuracy: null,
+        heading: 0,
+        speedKmh: 0,
+        pressure: null,
+        qnh: null,
+        temp: null,
+        wind: null,
+        placeName: 'Türkiye Coğrafi Merkezi (Haritaya dokunarak konum seçin)'
+      },
+      coordMode: 0, // 0: DD, 1: DMS, 2: UTM
+      baseLayer: 'satellite',
+      pitch: 0,
+      exaggeration: 1.3,
+      watchId: null,
+      isMeasureActive: false,
+      measurePoints: [],
+      waypoints: [],
+      lastCursorFetch: 0,
+      lastPointFetch: 0
+    };
+
+    let map = null;
+    let activeMarker = null;
+    let waypointMarkers = [];
+    let measureMarkers = [];
+
+    // --- 1. MAPLIBRE GL JS BAŞLATMA ---
+    function initMap() {
+      if (typeof maplibregl === 'undefined') {
+        showFatalMapError('MapLibre GL kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.');
+        return;
+      }
+
+      try {
+        map = new maplibregl.Map({
+          container: 'map',
+          center: [app.defaultCenter.lon, app.defaultCenter.lat],
+          zoom: app.defaultCenter.zoom,
+          pitch: app.pitch,
+          bearing: 0,
+          maxPitch: 80,
+          attributionControl: true,
+          style: {
+            version: 8,
+            sources: {
+              'esri-satellite': {
+                type: 'raster',
+                tiles: [
+                  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                ],
+                tileSize: 256,
+                attribution: 'Esri World Imagery'
+              },
+              'esri-labels': {
+                type: 'raster',
+                tiles: [
+                  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+                ],
+                tileSize: 256
+              },
+              'open-topo': {
+                type: 'raster',
+                tiles: [
+                  'https://tile.opentopomap.org/{z}/{x}/{y}.png'
+                ],
+                tileSize: 256,
+                attribution: 'OpenTopoMap (CC-BY-SA)'
+              },
+              'carto-dark': {
+                type: 'raster',
+                tiles: [
+                  'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+                ],
+                tileSize: 256,
+                attribution: 'CARTO'
+              },
+              'aws-terrain': {
+                type: 'raster-dem',
+                tiles: [
+                  'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+                ],
+                encoding: 'terrarium',
+                tileSize: 256,
+                maxzoom: 15
+              }
+            },
+            layers: [
+              {
+                id: 'layer-satellite',
+                type: 'raster',
+                source: 'esri-satellite',
+                layout: { visibility: 'visible' }
+              },
+              {
+                id: 'layer-satellite-labels',
+                type: 'raster',
+                source: 'esri-labels',
+                layout: { visibility: 'visible' }
+              },
+              {
+                id: 'layer-topo',
+                type: 'raster',
+                source: 'open-topo',
+                layout: { visibility: 'none' }
+              },
+              {
+                id: 'layer-dark',
+                type: 'raster',
+                source: 'carto-dark',
+                layout: { visibility: 'none' }
+              },
+              {
+                id: 'layer-hillshade',
+                type: 'hillshade',
+                source: 'aws-terrain',
+                paint: {
+                  'hillshade-exaggeration': 0.45,
+                  'hillshade-shadow-color': '#05080d'
+                }
+              }
+            ],
+            terrain: {
+              source: 'aws-terrain',
+              exaggeration: app.exaggeration
+            }
+          }
+        });
+
+        map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
+
+        map.on('load', () => {
+          setupVectorLayers();
+          placeActiveMarker(app.activePoint.lat, app.activePoint.lon, 'manual');
+          renderWaypointMarkers();
+          fetchRealTelemetry(app.activePoint.lat, app.activePoint.lon, true);
+          startHardwareGPS();
+        });
+
+        // Harita Tıklama: Ölçüm modu açıksa kesit noktası ekle, değilse Sanal Konum / Hedef Nokta belirle
+        map.on('click', (e) => {
+          const { lat, lng } = e.lngLat;
+          if (app.isMeasureActive) {
+            addMeasurePoint(lat, lng);
+          } else {
+            setManualLocation(lat, lng, 'Haritada Seçilen Konum');
+          }
+        });
+
+        // İmleç Gezdirildikçe Anlık Koordinat ve Kot Gösterimi
+        map.on('mousemove', (e) => {
+          const { lat, lng } = e.lngLat;
+          document.getElementById('cursor-coords').textContent = `${lat.toFixed(4)}°K, ${lng.toFixed(4)}°D`;
+          const terrainElev = map.queryTerrainElevation([lng, lat], { exaggerated: false });
+          if (terrainElev !== null && !isNaN(terrainElev)) {
+            document.getElementById('cursor-elev').textContent = `${Math.round(terrainElev)} m`;
+          }
+        });
+
+        map.on('rotate', () => {
+          const b = Math.round((map.getBearing() + 360) % 360);
+          document.getElementById('compass-mini-deg').textContent = `${b}°`;
+        });
+
+        map.on('pitch', () => {
+          app.pitch = Math.round(map.getPitch());
+          syncPitchUI();
+        });
+
+        map.on('error', (err) => {
+          if (err && err.error && String(err.error.message || '').includes('WebGL')) {
+            showFatalMapError('Tarayıcınızda WebGL desteği devre dışı. Donanım hızlandırmayı etkinleştirin.');
+          }
+        });
+      } catch (e) {
+        showFatalMapError('Harita motoru başlatılamadı: ' + e.message);
+      }
+    }
+
+    function showFatalMapError(msg) {
+      document.getElementById('map-error-text').textContent = msg;
+      document.getElementById('map-error-banner').classList.remove('hidden');
+    }
+
+    function setupVectorLayers() {
+      map.addSource('measure-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'measure-fill',
+        type: 'fill',
+        source: 'measure-source',
+        filter: ['==', '$type', 'Polygon'],
+        paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.2 }
+      });
+      map.addLayer({
+        id: 'measure-line',
+        type: 'line',
+        source: 'measure-source',
+        filter: ['==', '$type', 'LineString'],
+        paint: { 'line-color': '#f59e0b', 'line-width': 3 }
+      });
+
+      map.addSource('imported-gis', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'imported-gis-line',
+        type: 'line',
+        source: 'imported-gis',
+        paint: { 'line-color': '#38bdf8', 'line-width': 3 }
+      });
+      map.addLayer({
+        id: 'imported-gis-point',
+        type: 'circle',
+        source: 'imported-gis',
+        filter: ['==', '$type', 'Point'],
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#38bdf8',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+    }
+
+    // --- 2. GERÇEK DONANIM GPS VE MANUEL KONUM SEÇİMİ ---
+    function startHardwareGPS() {
+      if (!navigator.geolocation) {
+        updateSourceStatus('manual', 'GPS Desteklenmiyor (Haritadan Seçin)');
+        return;
+      }
+
+      updateSourceStatus('searching', 'GNSS Sinyali Aranıyor...');
+
+      app.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, altitude, accuracy, altitudeAccuracy, heading, speed } = pos.coords;
+          const isFirstLock = app.activePoint.source !== 'gps';
+
+          app.activePoint.lat = latitude;
+          app.activePoint.lon = longitude;
+          app.activePoint.source = 'gps';
+          app.activePoint.gpsAlt = (altitude !== null && !isNaN(altitude)) ? altitude : null;
+          app.activePoint.accuracy = accuracy;
+          app.activePoint.altAccuracy = altitudeAccuracy;
+          if (heading !== null && !isNaN(heading)) app.activePoint.heading = heading;
+          if (speed !== null && !isNaN(speed)) app.activePoint.speedKmh = speed * 3.6;
+          app.activePoint.placeName = 'Canlı Cihaz GNSS Konumu';
+
+          updateSourceStatus('gps', `GNSS Aktif (±${Math.round(accuracy)}m)`);
+          placeActiveMarker(latitude, longitude, 'gps');
+          updateTelemetryUI();
+          fetchRealTelemetry(latitude, longitude, false);
+
+          if (isFirstLock && map) {
+            map.flyTo({ center: [longitude, latitude], zoom: 15, duration: 1200 });
+            showToast('Donanım GPS konumu kilitlendi.', 'success');
+          }
+        },
+        (err) => {
+          let reason = 'GPS İzni Verilmedi';
+          if (err.code === 2) reason = 'GPS Sinyali Yok';
+          if (err.code === 3) reason = 'GPS Zaman Aşımı';
+          updateSourceStatus('manual', `${reason} • Haritaya Tıklayın`);
+          updateTelemetryUI();
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+      );
+    }
+
+    function setManualLocation(lat, lon, label = 'Seçilen Nokta') {
+      // Eğer aktif GPS takibi varsa kullanıcı manuel nokta seçtiğinde geçici olarak manuel konuma geçer
+      if (app.watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(app.watchId);
+        app.watchId = null;
+      }
+
+      app.activePoint.lat = lat;
+      app.activePoint.lon = lon;
+      app.activePoint.source = 'manual';
+      app.activePoint.gpsAlt = null;
+      app.activePoint.accuracy = null;
+      app.activePoint.altAccuracy = null;
+      app.activePoint.speedKmh = 0;
+      app.activePoint.placeName = label;
+
+      updateSourceStatus('manual', 'Manuel Nokta Seçili');
+      placeActiveMarker(lat, lon, 'manual');
+      updateTelemetryUI();
+      fetchRealTelemetry(lat, lon, true);
+    }
+
+    function focusOnUserOrRequestGPS() {
+      if (app.activePoint.source === 'gps') {
+        map.flyTo({ center: [app.activePoint.lon, app.activePoint.lat], zoom: 15.5, duration: 900 });
+      } else {
+        startHardwareGPS();
+        map.flyTo({ center: [app.activePoint.lon, app.activePoint.lat], zoom: Math.max(12, map.getZoom()), duration: 900 });
+      }
+    }
+
+    function placeActiveMarker(lat, lon, mode) {
+      if (!map) return;
+      if (activeMarker) activeMarker.remove();
+
+      const el = document.createElement('div');
+      if (mode === 'gps') {
+        el.className = 'gps-marker-dot';
+        el.innerHTML = '<div id="marker-heading-cone" class="gps-heading-arrow"></div>';
+      } else {
+        el.className = 'manual-pin';
+      }
+
+      activeMarker = new maplibregl.Marker({ element: el })
+        .setLngLat([lon, lat])
+        .addTo(map);
+    }
+
+    function updateSourceStatus(mode, text) {
+      const badge = document.getElementById('source-badge');
+      const dot = document.getElementById('source-dot');
+      const label = document.getElementById('source-label');
+      label.textContent = text;
+
+      if (mode === 'gps') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else if (mode === 'searching') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/35';
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    // --- 3. GERÇEK UYDU DEM RAKIMI & ATMOSFERİK BASINÇ API'LERİ ---
+    async function fetchRealTelemetry(lat, lon, force = false) {
+      const now = Date.now();
+      if (!force && now - app.lastPointFetch < 10000) return;
+      app.lastPointFetch = now;
+
+      try {
+        const [elevRes, weatherRes] = await Promise.all([
+          fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`),
+          fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&current=temperature_2m,surface_pressure,pressure_msl,wind_speed_10m`)
+        ]);
+
+        if (elevRes.ok) {
+          const elevData = await elevRes.json();
+          if (elevData && Array.isArray(elevData.elevation) && elevData.elevation.length > 0) {
+            app.activePoint.demAlt = elevData.elevation[0];
+          }
+        }
+
+        if (weatherRes.ok) {
+          const wData = await weatherRes.json();
+          if (wData && wData.current) {
+            app.activePoint.pressure = wData.current.surface_pressure;
+            app.activePoint.qnh = wData.current.pressure_msl;
+            app.activePoint.temp = wData.current.temperature_2m;
+            app.activePoint.wind = wData.current.wind_speed_10m;
+          }
+        }
+
+        updateTelemetryUI();
+      } catch (e) {
+        // Çevrimdışı durumda MapLibre terrain verisi varsa yedek olarak kullan
+        if (map && map.queryTerrainElevation) {
+          const localDem = map.queryTerrainElevation([lon, lat], { exaggerated: false });
+          if (localDem !== null && !isNaN(localDem)) {
+            app.activePoint.demAlt = localDem;
+            updateTelemetryUI();
+          }
+        }
+      }
+    }
+
+    function updateTelemetryUI() {
+      const p = app.activePoint;
+      updateCoordinateTexts();
+
+      // Rakım (DEM + GPS)
+      document.getElementById('hud-dem-alt').textContent = p.demAlt !== null ? `${p.demAlt.toFixed(1)} m` : '-- m';
+      document.getElementById('hud-gps-alt').textContent = p.gpsAlt !== null ? `/ GPS: ${p.gpsAlt.toFixed(1)} m` : '/ GPS: Yok';
+      document.getElementById('hud-location-name').textContent = p.placeName;
+
+      // Basınç & Sıcaklık
+      document.getElementById('hud-pressure').textContent = p.pressure !== null ? `${p.pressure.toFixed(1)} hPa` : '-- hPa';
+      document.getElementById('hud-qnh').textContent = p.qnh !== null ? `QNH: ${p.qnh.toFixed(1)}` : 'QNH: --';
+      document.getElementById('hud-temp').textContent = p.temp !== null ? `${p.temp.toFixed(1)} °C` : '-- °C';
+      document.getElementById('hud-wind').textContent = p.wind !== null ? `${p.wind.toFixed(1)} km/s` : '-- km/s';
+
+      // Pusula & Hız & Doğruluk
+      const deg = Math.round(p.heading) % 360;
+      document.getElementById('hud-heading').textContent = `${String(deg).padStart(3, '0')}° ${getCardinal(deg)}`;
+      document.getElementById('hud-speed').textContent = `${p.speedKmh.toFixed(1)} km/s`;
+
+      const accBadge = document.getElementById('accuracy-badge');
+      if (p.accuracy !== null) {
+        let quality = 'Yüksek';
+        let colorClass = 'text-emerald-400 border-emerald-500/40';
+        if (p.accuracy > 15) {
+          quality = 'Düşük';
+          colorClass = 'text-rose-400 border-rose-500/40';
+        } else if (p.accuracy > 5) {
+          quality = 'Orta';
+          colorClass = 'text-amber-400 border-amber-500/40';
+        }
+        accBadge.className = `hidden sm:inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-mono bg-slate-900/90 border ${colorClass}`;
+        accBadge.textContent = `±${p.accuracy.toFixed(1)}m (${quality})`;
+
+        const vAccStr = p.altAccuracy ? `±${p.altAccuracy.toFixed(1)}m` : 'DEM Aktif';
+        document.getElementById('hud-acc-detail').textContent = `Yatay: ±${p.accuracy.toFixed(1)}m | Dikey: ${vAccStr}`;
+      } else {
+        accBadge.className = 'hidden sm:inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-mono text-slate-300 bg-slate-900/90 border border-slate-700/80';
+        accBadge.textContent = 'Harita Noktası';
+        document.getElementById('hud-acc-detail').textContent = 'Kaynak: Harita Tıklama / DEM';
+      }
+    }
+
+    // --- 4. KOORDİNAT DÖNÜŞÜMÜ (DD, DMS, UTM) VE ARAMA ---
+    function cycleCoordFormat() {
+      app.coordMode = (app.coordMode + 1) % 3;
+      updateCoordinateTexts();
+    }
+
+    function updateCoordinateTexts() {
+      const { lat, lon } = app.activePoint;
+      const utm = latLonToUTM(lat, lon);
+      const ddStr = `${Math.abs(lat).toFixed(6)}° ${lat >= 0 ? 'K' : 'G'}, ${Math.abs(lon).toFixed(6)}° ${lon >= 0 ? 'D' : 'B'}`;
+      const dmsStr = `${formatDMS(lat, true)}  ${formatDMS(lon, false)}`;
+      const utmStr = `${utm.zone}${utm.band} ${Math.round(utm.easting)} E ${Math.round(utm.northing)} N`;
+
+      const titleEl = document.getElementById('coord-mode-title');
+      const mainEl = document.getElementById('hud-coord-primary');
+      const subEl = document.getElementById('hud-coord-utm');
+
+      if (app.coordMode === 0) {
+        titleEl.textContent = 'KOORDİNAT (DD)';
+        mainEl.textContent = ddStr;
+        subEl.textContent = utmStr;
+      } else if (app.coordMode === 1) {
+        titleEl.textContent = 'KOORDİNAT (DMS)';
+        mainEl.textContent = dmsStr;
+        subEl.textContent = utmStr;
+      } else {
+        titleEl.textContent = 'KOORDİNAT (UTM WGS84)';
+        mainEl.textContent = utmStr;
+        subEl.textContent = ddStr;
+      }
+    }
+
+    function copyActiveCoordinate() {
+      const p = app.activePoint;
+      const utm = latLonToUTM(p.lat, p.lon);
+      const copyStr = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)} | UTM: ${utm.zone}${utm.band} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N | Rakım: ${p.demAlt !== null ? p.demAlt.toFixed(1) + 'm' : '-'} | Basınç: ${p.pressure !== null ? p.pressure.toFixed(1) + ' hPa' : '-'}`;
+
+      const ta = document.createElement('textarea');
+      ta.value = copyStr;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Koordinat ve telemetri panoya kopyalandı.', 'success');
+    }
+
+    async function handleSearchSubmit(e) {
+      e.preventDefault();
+      const raw = document.getElementById('search-input').value.trim();
+      if (!raw) return;
+
+      // Doğrudan Enlem, Boylam girişi kontrolü (Örn: 39.9255, 32.8662)
+      const coordMatch = raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lon = parseFloat(coordMatch[2]);
+        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          setManualLocation(lat, lon, `Koordinat: ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+          map.flyTo({ center: [lon, lat], zoom: 14, duration: 1100 });
+          return;
+        }
+      }
+
+      // İl / İlçe / Yer Adı Arama (OpenStreetMap Nominatim API)
+      try {
+        showToast('Konum aranıyor...', 'info');
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(raw)}&countrycodes=tr&limit=1`);
+        if (!res.ok) throw new Error('Arama servisine ulaşılamadı');
+        const results = await res.json();
+        if (results && results.length > 0) {
+          const item = results[0];
+          const lat = parseFloat(item.lat);
+          const lon = parseFloat(item.lon);
+          const shortName = item.display_name.split(',').slice(0, 2).join(', ');
+          setManualLocation(lat, lon, shortName);
+          map.flyTo({ center: [lon, lat], zoom: 13.5, duration: 1200 });
+        } else {
+          showToast('Konum bulunamadı. Farklı bir il/ilçe veya koordinat deneyin.', 'error');
+        }
+      } catch (err) {
+        showToast('Arama sırasında bağlantı hatası oluştu.', 'error');
+      }
+    }
+
+    // --- 5. PUSULA SENSÖRÜ ---
+    function requestCompassPermission() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then((res) => {
+            if (res === 'granted') {
+              window.addEventListener('deviceorientation', handleDeviceOrientation);
+              showToast('Pusula sensörü etkinleştirildi.', 'success');
+            }
+          })
+          .catch(() => showToast('Pusula sensör izni alınamadı.', 'error'));
+      } else {
+        window.addEventListener('deviceorientationabsolute', handleDeviceOrientation);
+        window.addEventListener('deviceorientation', handleDeviceOrientation);
+        showToast('Cihaz pusula sensörü dinleniyor.', 'info');
+      }
+    }
+
+    function handleDeviceOrientation(e) {
+      let heading = null;
+      if (typeof e.webkitCompassHeading === 'number') {
+        heading = e.webkitCompassHeading;
+      } else if (e.alpha !== null) {
+        heading = (360 - e.alpha) % 360;
+      }
+      if (heading !== null && !isNaN(heading)) {
+        app.activePoint.heading = heading;
+        const deg = Math.round(heading) % 360;
+        document.getElementById('hud-heading').textContent = `${String(deg).padStart(3, '0')}° ${getCardinal(deg)}`;
+        const cone = document.getElementById('marker-heading-cone');
+        if (cone) cone.style.transform = `translateX(-50%) rotate(${heading}deg)`;
+      }
+    }
+
+    // --- 6. HARİTA KATMANLARI VE 3D KONTROLLER ---
+    function toggleDrawer(id) {
+      ['layer-drawer', 'records-drawer'].forEach((dId) => {
+        const el = document.getElementById(dId);
+        if (dId === id) {
+          el.classList.toggle('hidden');
+          if (id === 'records-drawer' && !el.classList.contains('hidden')) {
+            renderWaypointsList();
+          }
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+    }
+
+    function setBaseLayer(type) {
+      app.baseLayer = type;
+      ['satellite', 'topo', 'dark'].forEach((k) => {
+        const btn = document.getElementById(`base-btn-${k}`);
+        btn.className = k === type
+          ? 'py-2 px-1.5 rounded-xl text-[11px] font-semibold border border-amber-500 bg-amber-500/20 text-amber-300'
+          : 'py-2 px-1.5 rounded-xl text-[11px] font-semibold border border-slate-700 bg-slate-900 text-slate-300';
+      });
+
+      if (!map) return;
+      map.setLayoutProperty('layer-satellite', 'visibility', type === 'satellite' ? 'visible' : 'none');
+      map.setLayoutProperty('layer-satellite-labels', 'visibility', type === 'satellite' ? 'visible' : 'none');
+      map.setLayoutProperty('layer-topo', 'visibility', type === 'topo' ? 'visible' : 'none');
+      map.setLayoutProperty('layer-dark', 'visibility', type === 'dark' ? 'visible' : 'none');
+    }
+
+    function toggle3DPitch() {
+      const nextPitch = app.pitch < 30 ? 60 : 0;
+      setCameraPitch(nextPitch);
+      if (map) map.easeTo({ pitch: nextPitch, duration: 600 });
+    }
+
+    function setCameraPitch(val) {
+      app.pitch = parseInt(val, 10);
+      syncPitchUI();
+      if (map) map.setPitch(app.pitch);
+    }
+
+    function syncPitchUI() {
+      document.getElementById('pitch-slider').value = app.pitch;
+      document.getElementById('pitch-label').textContent = `${app.pitch}°`;
+      const btn = document.getElementById('btn-3d-toggle');
+      btn.querySelector('span').textContent = app.pitch >= 30 ? '3D' : '2D';
+    }
+
+    function setTerrainExaggeration(val) {
+      app.exaggeration = parseFloat(val);
+      document.getElementById('exag-label').textContent = `${app.exaggeration.toFixed(1)}x`;
+      if (map) {
+        map.setTerrain({ source: 'aws-terrain', exaggeration: app.exaggeration });
+      }
+    }
+
+    function resetNorth() {
+      if (map) map.easeTo({ bearing: 0, duration: 500 });
+    }
+
+    function toggleSunlightMode() {
+      document.body.classList.toggle('sunlight-mode');
+      const isSun = document.body.classList.contains('sunlight-mode');
+      showToast(isSun ? 'Güneş Altı Yüksek Kontrast Açık' : 'Gece / Mat Koyu Tema Açık', 'info');
+    }
+
+    // --- 7. MESAFE, ALAN VE GERÇEK DEM YÜKSEKLİK KESİTİ ---
+    function setMeasureActive(force) {
+      app.isMeasureActive = typeof force === 'boolean' ? force : !app.isMeasureActive;
+      const drawer = document.getElementById('measure-drawer');
+      const btn = document.getElementById('btn-measure');
+
+      if (app.isMeasureActive) {
+        drawer.classList.remove('hidden');
+        btn.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-300');
+        if (map) map.getCanvas().style.cursor = 'crosshair';
+        showToast('Kesit ve mesafe için haritada noktalara tıklayın.', 'info');
+      } else {
+        drawer.classList.add('hidden');
+        btn.classList.remove('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-300');
+        if (map) map.getCanvas().style.cursor = '';
+      }
+    }
+
+    function addMeasurePoint(lat, lon) {
+      app.measurePoints.push({ lat, lon });
+
+      if (map) {
+        const el = document.createElement('div');
+        el.className = 'w-3 h-3 rounded-full bg-amber-400 border-2 border-slate-950 shadow';
+        const marker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+        measureMarkers.push(marker);
+      }
+
+      updateMeasureCalculations();
+    }
+
+    function clearMeasureTool() {
+      app.measurePoints = [];
+      measureMarkers.forEach(m => m.remove());
+      measureMarkers = [];
+      if (map && map.getSource('measure-source')) {
+        map.getSource('measure-source').setData({ type: 'FeatureCollection', features: [] });
+      }
+      document.getElementById('m-total-dist').textContent = '0 m';
+      document.getElementById('m-total-area').textContent = '-';
+      document.getElementById('m-elev-diff').textContent = '0.0 m';
+      const canvas = document.getElementById('profile-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    async function updateMeasureCalculations() {
+      const pts = app.measurePoints;
+      if (pts.length === 0) return;
+
+      if (map && map.getSource('measure-source')) {
+        const coords = pts.map(p => [p.lon, p.lat]);
+        const features = [];
+        if (pts.length >= 2) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
+        if (pts.length >= 3) features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...coords, coords[0]]] } });
+        map.getSource('measure-source').setData({ type: 'FeatureCollection', features });
+      }
+
+      let totalDist = 0;
+      for (let i = 1; i < pts.length; i++) {
+        totalDist += haversineDistance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+      }
+      document.getElementById('m-total-dist').textContent = totalDist >= 1000 ? `${(totalDist / 1000).toFixed(2)} km` : `${Math.round(totalDist)} m`;
+
+      if (pts.length >= 3) {
+        const area = calculatePolygonArea(pts);
+        document.getElementById('m-total-area').textContent = area >= 10000
+          ? `${(area / 10000).toFixed(2)} ha`
+          : `${Math.round(area)} m²`;
+      } else {
+        document.getElementById('m-total-area').textContent = '-';
+      }
+
+      if (pts.length >= 2) {
+        await fetchAndDrawElevationProfile(pts, totalDist);
+      }
+    }
+
+    async function fetchAndDrawElevationProfile(pts, totalDist) {
+      const loader = document.getElementById('profile-loading');
+      loader.classList.remove('hidden');
+
+      const sampleCount = 20;
+      const sampleCoords = [];
+      for (let i = 0; i < sampleCount; i++) {
+        const t = i / (sampleCount - 1);
+        const segFloat = t * (pts.length - 1);
+        const idx = Math.min(pts.length - 2, Math.floor(segFloat));
+        const localT = segFloat - idx;
+        const lat = pts[idx].lat + (pts[idx + 1].lat - pts[idx].lat) * localT;
+        const lon = pts[idx].lon + (pts[idx + 1].lon - pts[idx].lon) * localT;
+        sampleCoords.push({ lat, lon, dist: t * totalDist });
+      }
+
+      let elevations = [];
+      try {
+        const latsParam = sampleCoords.map(c => c.lat.toFixed(5)).join(',');
+        const lonsParam = sampleCoords.map(c => c.lon.toFixed(5)).join(',');
+        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${latsParam}&longitude=${lonsParam}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.elevation)) {
+            elevations = data.elevation;
+          }
+        }
+      } catch (e) {}
+
+      // Yedek: API erişilemezse MapLibre terrain verisini kullan
+      if (elevations.length !== sampleCount) {
+        elevations = sampleCoords.map(c => {
+          const q = map ? map.queryTerrainElevation([c.lon, c.lat], { exaggerated: false }) : 0;
+          return (q !== null && !isNaN(q)) ? q : 0;
+        });
+      }
+
+      loader.classList.add('hidden');
+
+      const diff = elevations[elevations.length - 1] - elevations[0];
+      document.getElementById('m-elev-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} m`;
+
+      renderProfileCanvas(elevations, totalDist);
+    }
+
+    function renderProfileCanvas(elevations, totalDist) {
+      const canvas = document.getElementById('profile-canvas');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const minElev = Math.min(...elevations);
+      const maxElev = Math.max(...elevations);
+      const range = Math.max(2, maxElev - minElev);
+
+      const padL = 44, padR = 12, padT = 14, padB = 18;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.lineWidth = 1;
+
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (plotH * i) / 2;
+        const val = maxElev - (range * i) / 2;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${Math.round(val)}m`, 4, y + 3);
+      }
+
+      const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      grad.addColorStop(0, 'rgba(16, 185, 129, 0.42)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0.03)');
+
+      ctx.beginPath();
+      elevations.forEach((el, i) => {
+        const x = padL + (i / (elevations.length - 1)) * plotW;
+        const y = padT + plotH - ((el - minElev) / range) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      elevations.forEach((el, i) => {
+        const x = padL + (i / (elevations.length - 1)) * plotW;
+        const y = padT + plotH - ((el - minElev) / range) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Mesafe etiketi
+      const distLabel = totalDist >= 1000 ? `${(totalDist / 1000).toFixed(2)} km` : `${Math.round(totalDist)} m`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('0 m', padL, h - 4);
+      ctx.fillText(distLabel, w - padR - ctx.measureText(distLabel).width, h - 4);
+    }
+
+    // --- 8. WAYPOINT KAYDETME & LOCALSTORAGE ---
+    function openWaypointModal() {
+      const p = app.activePoint;
+      const utm = latLonToUTM(p.lat, p.lon);
+
+      document.getElementById('modal-wp-ll').textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+      document.getElementById('modal-wp-alt').textContent = p.demAlt !== null ? `${p.demAlt.toFixed(1)} m` : '-';
+      document.getElementById('modal-wp-utm').textContent = `${utm.zone}${utm.band} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`;
+      document.getElementById('modal-wp-press').textContent = p.pressure !== null ? `${p.pressure.toFixed(1)} hPa` : '-';
+
+      document.getElementById('wp-name').value = `IST-${String(app.waypoints.length + 1).padStart(2, '0')}`;
+      document.getElementById('wp-note').value = '';
+      document.getElementById('wp-modal').classList.remove('hidden');
+    }
+
+    function closeWaypointModal() {
+      document.getElementById('wp-modal').classList.add('hidden');
+    }
+
+    function confirmSaveWaypoint() {
+      const p = app.activePoint;
+      const name = document.getElementById('wp-name').value.trim() || `Nokta-${app.waypoints.length + 1}`;
+      const category = document.getElementById('wp-category').value;
+      const note = document.getElementById('wp-note').value.trim();
+      const utm = latLonToUTM(p.lat, p.lon);
+
+      const wp = {
+        id: 'wp_' + Date.now(),
+        name,
+        category,
+        note,
+        lat: p.lat,
+        lon: p.lon,
+        alt: p.demAlt !== null ? +p.demAlt.toFixed(1) : 0,
+        pressure: p.pressure !== null ? +p.pressure.toFixed(1) : null,
+        utm: `${utm.zone}${utm.band} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`,
+        timestamp: new Date().toISOString()
+      };
+
+      app.waypoints.unshift(wp);
+      saveWaypointsStorage();
+      renderWaypointMarkers();
+      renderWaypointsList();
+      closeWaypointModal();
+      showToast(`"${name}" kaydedildi.`, 'success');
+    }
+
+    function renderWaypointMarkers() {
+      if (!map) return;
+      waypointMarkers.forEach(m => m.remove());
+      waypointMarkers = [];
+
+      app.waypoints.forEach((wp) => {
+        const el = document.createElement('div');
+        el.className = 'flex flex-col items-center cursor-pointer';
+        el.innerHTML = `
+          <div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-400 text-[10px] font-mono font-bold text-amber-300 whitespace-nowrap mb-0.5 shadow">
+            ${wp.name} (${wp.alt}m)
+          </div>
+          <div class="w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow"></div>
+        `;
+        el.onclick = (e) => {
+          e.stopPropagation();
+          map.flyTo({ center: [wp.lon, wp.lat], zoom: 15, duration: 800 });
+        };
+
+        const m = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+          .setLngLat([wp.lon, wp.lat])
+          .addTo(map);
+        waypointMarkers.push(m);
+      });
+
+      document.getElementById('footer-wp-count').textContent = app.waypoints.length;
+      document.getElementById('wp-count-pill').textContent = app.waypoints.length;
+    }
+
+    function renderWaypointsList() {
+      const container = document.getElementById('wp-list-container');
+      document.getElementById('footer-wp-count').textContent = app.waypoints.length;
+      document.getElementById('wp-count-pill').textContent = app.waypoints.length;
+
+      if (app.waypoints.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-900/50 rounded-xl border border-dashed border-slate-700">Henüz kayıtlı nokta yok.</div>`;
+        return;
+      }
+
+      container.innerHTML = app.waypoints.map(wp => `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-xs text-white">${wp.name}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">${wp.category}</span>
+            </div>
+            <div class="font-mono text-[11px] text-slate-300 mt-0.5">
+              ${wp.lat.toFixed(5)}°K, ${wp.lon.toFixed(5)}°D • <span class="text-emerald-400 font-bold">${wp.alt}m</span>
+            </div>
+            <div class="font-mono text-[10px] text-slate-400">${wp.utm} ${wp.pressure ? `• ${wp.pressure} hPa` : ''}</div>
+            ${wp.note ? `<div class="text-[11px] text-slate-300 mt-1 italic">"${wp.note}"</div>` : ''}
+          </div>
+          <div class="flex flex-col gap-1 shrink-0">
+            <button onclick="flyToWaypoint('${wp.id}')" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold">
+              Odaklan
+            </button>
+            <button onclick="deleteWaypoint('${wp.id}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px]">
+              Sil
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function flyToWaypoint(id) {
+      const wp = app.waypoints.find(w => w.id === id);
+      if (!wp || !map) return;
+      map.flyTo({ center: [wp.lon, wp.lat], zoom: 15.5, duration: 900 });
+      toggleDrawer('records-drawer');
+    }
+
+    function deleteWaypoint(id) {
+      app.waypoints = app.waypoints.filter(w => w.id !== id);
+      saveWaypointsStorage();
+      renderWaypointMarkers();
+      renderWaypointsList();
+      showToast('Kayıt silindi.', 'info');
+    }
+
+    function saveWaypointsStorage() {
+      try {
+        localStorage.setItem('geodata_saha_waypoints_v1', JSON.stringify(app.waypoints));
+      } catch (e) {}
+    }
+
+    function loadWaypointsStorage() {
+      try {
+        const raw = localStorage.getItem('geodata_saha_waypoints_v1');
+        if (raw) app.waypoints = JSON.parse(raw);
+      } catch (e) {
+        app.waypoints = [];
+      }
+      document.getElementById('footer-wp-count').textContent = app.waypoints.length;
+    }
+
+    // --- 9. GIS DIŞA AKTARIM (KML / GPX / GEOJSON) VE İÇE AKTARIM ---
+    function exportGIS(format) {
+      if (app.waypoints.length === 0 && app.measurePoints.length === 0) {
+        showToast('Dışa aktarılacak nokta veya ölçüm bulunmuyor.', 'error');
+        return;
+      }
+
+      let content = '';
+      let filename = `geodata-saha-${new Date().toISOString().slice(0, 10)}`;
+      let mime = 'text/plain';
+
+      if (format === 'kml') {
+        filename += '.kml';
+        mime = 'application/vnd.google-earth.kml+xml';
+        const placemarks = app.waypoints.map(wp => `
+    <Placemark>
+      <name>${escapeXml(wp.name)}</name>
+      <description>${escapeXml(wp.category)} | Rakım: ${wp.alt}m | ${escapeXml(wp.note)}</description>
+      <Point><coordinates>${wp.lon},${wp.lat},${wp.alt}</coordinates></Point>
+    </Placemark>`).join('');
+        const measureKml = app.measurePoints.length >= 2 ? `
+    <Placemark>
+      <name>Kesit / Ölçüm Hattı</name>
+      <LineString><coordinates>${app.measurePoints.map(p => `${p.lon},${p.lat},0`).join(' ')}</coordinates></LineString>
+    </Placemark>` : '';
+        content = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document><name>GEODATA Saha</name>${placemarks}${measureKml}\n  </Document>\n</kml>`;
+      } else if (format === 'gpx') {
+        filename += '.gpx';
+        mime = 'application/gpx+xml';
+        const wpts = app.waypoints.map(wp => `  <wpt lat="${wp.lat}" lon="${wp.lon}"><ele>${wp.alt}</ele><name>${escapeXml(wp.name)}</name><desc>${escapeXml(wp.note)}</desc></wpt>`).join('\n');
+        content = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GEODATA-GIS">\n${wpts}\n</gpx>`;
+      } else {
+        filename += '.geojson';
+        mime = 'application/geo+json';
+        const features = app.waypoints.map(wp => ({
+          type: 'Feature',
+          properties: { name: wp.name, category: wp.category, elevation_m: wp.alt, pressure_hpa: wp.pressure, utm: wp.utm, note: wp.note },
+          geometry: { type: 'Point', coordinates: [wp.lon, wp.lat, wp.alt] }
+        }));
+        if (app.measurePoints.length >= 2) {
+          features.push({
+            type: 'Feature',
+            properties: { name: 'Kesit Hattı' },
+            geometry: { type: 'LineString', coordinates: app.measurePoints.map(p => [p.lon, p.lat]) }
+          });
+        }
+        content = JSON.stringify({ type: 'FeatureCollection', features }, null, 2);
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${filename} indirildi.`, 'success');
+    }
+
+    function handleGISImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result;
+        const ext = file.name.split('.').pop().toLowerCase();
+        let importedCount = 0;
+
+        try {
+          if (ext === 'geojson' || ext === 'json') {
+            const geo = JSON.parse(text);
+            if (map && map.getSource('imported-gis')) {
+              map.getSource('imported-gis').setData(geo);
+            }
+            const feats = geo.features || [];
+            feats.forEach((f, idx) => {
+              if (f.geometry && f.geometry.type === 'Point') {
+                const [lon, lat, alt] = f.geometry.coordinates;
+                app.waypoints.unshift({
+                  id: 'imp_' + Date.now() + '_' + idx,
+                  name: (f.properties && f.properties.name) || `GIS-${idx + 1}`,
+                  category: 'Gözlem',
+                  note: 'İçe aktarılan GeoJSON',
+                  lat,
+                  lon,
+                  alt: alt || 0,
+                  pressure: null,
+                  utm: ''
+                });
+                importedCount++;
+              }
+            });
+          } else if (ext === 'kml' || ext === 'gpx') {
+            const parser = new DOMParser();
+            const xml = parser.parseFromString(text, 'text/xml');
+
+            if (ext === 'gpx') {
+              xml.querySelectorAll('wpt').forEach((wpt, idx) => {
+                const lat = parseFloat(wpt.getAttribute('lat'));
+                const lon = parseFloat(wpt.getAttribute('lon'));
+                const ele = parseFloat(wpt.querySelector('ele')?.textContent || '0');
+                const name = wpt.querySelector('name')?.textContent || `GPX-${idx + 1}`;
+                if (!isNaN(lat) && !isNaN(lon)) {
+                  app.waypoints.unshift({
+                    id: 'gpx_' + Date.now() + '_' + idx,
+                    name,
+                    category: 'Gözlem',
+                    note: 'GPX içe aktarım',
+                    lat,
+                    lon,
+                    alt: ele,
+                    pressure: null,
+                    utm: ''
+                  });
+                  importedCount++;
+                }
+              });
+            } else {
+              xml.querySelectorAll('Placemark').forEach((pm, idx) => {
+                const name = pm.querySelector('name')?.textContent || `KML-${idx + 1}`;
+                const coordText = pm.querySelector('Point coordinates')?.textContent?.trim();
+                if (coordText) {
+                  const [lon, lat, alt] = coordText.split(',').map(Number);
+                  if (!isNaN(lat) && !isNaN(lon)) {
+                    app.waypoints.unshift({
+                      id: 'kml_' + Date.now() + '_' + idx,
+                      name,
+                      category: 'Gözlem',
+                      note: 'KML içe aktarım',
+                      lat,
+                      lon,
+                      alt: alt || 0,
+                      pressure: null,
+                      utm: ''
+                    });
+                    importedCount++;
+                  }
+                }
+              });
+            }
+          }
+
+          saveWaypointsStorage();
+          renderWaypointMarkers();
+          renderWaypointsList();
+          if (importedCount > 0 && app.waypoints[0] && map) {
+            map.flyTo({ center: [app.waypoints[0].lon, app.waypoints[0].lat], zoom: 13, duration: 1000 });
+          }
+          showToast(`${importedCount} nokta haritaya yüklendi.`, 'success');
+        } catch (err) {
+          showToast('Dosya ayrıştırılamadı. Geçerli bir KML/GPX/GeoJSON seçin.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // --- 10. JEODEZİK VE YARDIMCI FONKSİYONLAR ---
+    function latLonToUTM(lat, lon) {
+      const a = 6378137.0;
+      const f = 1 / 298.257223563;
+      const k0 = 0.9996;
+      const e2 = f * (2 - f);
+      const ep2 = e2 / (1 - e2);
+
+      const zone = Math.floor((lon + 180) / 6) + 1;
+      const lon0 = ((zone - 1) * 6 - 180 + 3) * (Math.PI / 180);
+      const phi = lat * (Math.PI / 180);
+      const lam = lon * (Math.PI / 180);
+
+      const N = a / Math.sqrt(1 - e2 * Math.sin(phi) * Math.sin(phi));
+      const T = Math.tan(phi) * Math.tan(phi);
+      const C = ep2 * Math.cos(phi) * Math.cos(phi);
+      const A = Math.cos(phi) * (lam - lon0);
+
+      const M = a * (
+        (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * phi -
+        (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * phi) +
+        (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * phi) -
+        (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * phi)
+      );
+
+      const easting = k0 * N * (
+        A + (1 - T + C) * Math.pow(A, 3) / 6 +
+        (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120
+      ) + 500000.0;
+
+      let northing = k0 * (
+        M + N * Math.tan(phi) * (
+          A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24 +
+          (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720
+        )
+      );
+      if (lat < 0) northing += 10000000.0;
+
+      const bands = 'CDEFGHJKLMNPQRSTUVWXX';
+      const band = bands[Math.max(0, Math.min(bands.length - 1, Math.floor((lat + 80) / 8)))];
+      return { zone, band, easting, northing };
+    }
+
+    function formatDMS(deg, isLat) {
+      const dir = isLat ? (deg >= 0 ? 'K' : 'G') : (deg >= 0 ? 'D' : 'B');
+      const abs = Math.abs(deg);
+      const d = Math.floor(abs);
+      const minFloat = (abs - d) * 60;
+      const m = Math.floor(minFloat);
+      const s = ((minFloat - m) * 60).toFixed(2);
+      return `${d}°${String(m).padStart(2, '0')}'${s}"${dir}`;
+    }
+
+    function haversineDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calculatePolygonArea(pts) {
+      const R = 6378137;
+      let area = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        area += (((pts[j].lon - pts[i].lon) * Math.PI) / 180) * (2 + Math.sin((pts[i].lat * Math.PI) / 180) + Math.sin((pts[j].lat * Math.PI) / 180));
+      }
+      return Math.abs((area * R * R) / 2);
+    }
+
+    function getCardinal(deg) {
+      const dirs = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function escapeXml(str) {
+      return String(str || '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-amber-500/50 text-slate-100'
+      };
+      el.className = `px-3.5 py-2 rounded-xl border text-xs font-medium shadow-lg backdrop-blur-md transition-opacity duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // --- BAŞLANGIÇ ---
+    window.addEventListener('DOMContentLoaded', () => {
+      loadWaypointsStorage();
+      updateTelemetryUI();
+      initMap();
+    });
+  </script>
 </body>
 </html>
