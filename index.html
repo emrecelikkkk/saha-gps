@@ -140,8 +140,26 @@ map.on('load',()=>{
  map.addLayer({id:'msl',type:'line',source:'ms',paint:{'line-color':'#facc15','line-width':2}});
  map.addSource('trk',{type:'geojson',data:E()});
  map.addLayer({id:'trkl',type:'line',source:'trk',paint:{'line-color':'#f97316','line-width':4}});
+ map.addSource('acc',{type:'geojson',data:E()});
+ map.addLayer({id:'accf',type:'fill',source:'acc',paint:{'fill-color':'#38bdf8','fill-opacity':0.15}});
+ map.addLayer({id:'accl',type:'line',source:'acc',paint:{'line-color':'#38bdf8','line-width':1}});
+ map.addSource('me',{type:'geojson',data:E()});
+ map.addLayer({id:'mec',type:'circle',source:'me',paint:{'circle-radius':9,'circle-color':'#2563eb','circle-stroke-width':3,'circle-stroke-color':'#ffffff'}});
  drawWps();updTrk();
+ if(S.pos)drawMe(S.pos,S.acc);
 });
+
+/* ---------- KONUM İŞARETİ ---------- */
+function drawMe(q,acc){
+ try{
+  const me=map.getSource('me'),ac=map.getSource('acc');
+  if(!me||!ac)return;
+  me.setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[q.lon,q.lat]}}]});
+  const r=Math.max(acc||0,1),pts=[];
+  for(let i=0;i<=48;i++){const a=i/48*2*Math.PI;pts.push([q.lon+r*Math.cos(a)/(111320*Math.cos(q.lat*R)),q.lat+r*Math.sin(a)/111320])}
+  ac.setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[pts]}}]});
+ }catch(e){}
+}
 
 map.on('click',e=>{
  const ll={lat:e.lngLat.lat,lon:e.lngLat.lng};
@@ -170,6 +188,7 @@ const tone=v=>v<5?'var(--ok)':v<=15?'var(--wr)':'var(--bd)';
 function onPos(p){
  const c=p.coords;
  const q=S.pos={lat:c.latitude,lon:c.longitude,alt:c.altitude,hd:c.heading};
+ S.acc=c.accuracy;drawMe(q,c.accuracy);
  $('acc').textContent='±'+c.accuracy.toFixed(1)+' m';$('acc').style.color=tone(c.accuracy);
  if(c.altitudeAccuracy!=null){$('vacc').textContent='±'+c.altitudeAccuracy.toFixed(1)+' m';$('vacc').style.color=tone(c.altitudeAccuracy)}
  else $('vacc').textContent='—';
